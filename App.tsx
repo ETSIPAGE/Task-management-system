@@ -1,6 +1,8 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './hooks/useAuth';
+import { ToastProvider } from './context/ToastContext';
+import ToastContainer from './components/shared/ToastContainer';
 import Login from './components/auth/Login';
 import Register from './components/auth/Register';
 import MainLayout from './components/layout/MainLayout';
@@ -35,42 +37,45 @@ const App: React.FC = () => {
   }
 
   return (
-    <Routes>
-      <Route path="/login" element={!user ? <Login /> : <Navigate to="/" />} />
-      <Route path="/register" element={!user ? <Register /> : <Navigate to="/" />} />
-      <Route path="/onboarding-form" element={<OnboardingForm showWrapper={true} />} />
-      <Route 
-        path="/*"
-        element={
-          user ? (
-            <MainLayout>
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/profile" element={<Profile />} />
-                <Route path="/team" element={<MyTeam />} />
-                <Route path="/projects" element={<Projects />} />
-                <Route path="/projects/:projectId" element={<ProjectDetail />} />
-                <Route path="/team-tasks" element={<TeamTasks />} />
-                <Route path="/tasks" element={<EmployeeTasks />} />
-                <Route path="/tasks/:taskId" element={<TaskDetail />} />
-                <Route path="/users" element={<UserManagement />} />
-                <Route path="/users/:userId" element={<UserProfile />} />
-                <Route path="/departments" element={<Departments />} />
-                <Route path="/admin-tasks" element={<AdminTasks />} />
-                <Route path="/attendance" element={<Attendance />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="/onboarding" element={<OnboardingSubmissions />} />
-                <Route path="/onboarding/form" element={<OnboardingFormView />} />
-                <Route path="/onboarding/:submissionId" element={<SubmissionDetail />} />
-                <Route path="*" element={<Navigate to="/" />} />
-              </Routes>
-            </MainLayout>
-          ) : (
-            <Navigate to="/login" />
-          )
-        }
-      />
-    </Routes>
+    <ToastProvider>
+      <Routes>
+        <Route path="/login" element={!user ? <Login /> : <Navigate to="/" />} />
+        <Route path="/register" element={!user ? <Register /> : <Navigate to="/" />} />
+        <Route path="/onboarding-form" element={<OnboardingForm showWrapper={true} />} />
+        <Route 
+          path="/*"
+          element={
+            user ? (
+              <MainLayout>
+                <Routes>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/profile" element={<Profile />} />
+                  <Route path="/team" element={<MyTeam />} />
+                  <Route path="/projects" element={<Projects />} />
+                  <Route path="/projects/:projectId" element={<ProjectDetail />} />
+                  <Route path="/team-tasks" element={<TeamTasks />} />
+                  <Route path="/tasks" element={<EmployeeTasks />} />
+                  <Route path="/tasks/:taskId" element={<TaskDetail />} />
+                  <Route path="/users" element={<UserManagement />} />
+                  <Route path="/users/:userId" element={<UserProfile />} />
+                  <Route path="/departments" element={<Departments />} />
+                  <Route path="/admin-tasks" element={<AdminTasks />} />
+                  <Route path="/attendance" element={<Attendance />} />
+                  <Route path="/settings" element={<Settings />} />
+                  <Route path="/onboarding" element={<OnboardingSubmissions />} />
+                  <Route path="/onboarding/form" element={<OnboardingFormView />} />
+                  <Route path="/onboarding/:submissionId" element={<SubmissionDetail />} />
+                  <Route path="*" element={<Navigate to="/" />} />
+                </Routes>
+              </MainLayout>
+            ) : (
+              <Navigate to="/login" />
+            )
+          }
+        />
+      </Routes>
+      <ToastContainer />
+    </ToastProvider>
   );
 };
 

@@ -23,9 +23,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const checkUser = () => {
+    const checkUser = async () => {
       try {
-        const currentUser = AuthService.getCurrentUser();
+        const currentUser =  await AuthService.getCurrentUser();
         setUser(currentUser);
       } catch (error) {
         console.error("Failed to get current user:", error);
@@ -38,23 +38,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, []);
 
   const login = async (email: LoginCredentials['email'], password: LoginCredentials['password']) => {
-    const loggedInUser = AuthService.login(email, password);
+    const loggedInUser = await AuthService.login(email, password);
     setUser(loggedInUser);
   };
 
   const register = async (credentials: RegisterCredentials) => {
-    const newUser = AuthService.register(credentials);
+    const newUser =await AuthService.register(credentials);
     setUser(newUser);
   };
 
   const logout = () => {
-    AuthService.logout();
+     AuthService.logout();
     setUser(null);
   };
 
   const updateProfile = async (updates: Partial<User>) => {
       if (!user) throw new Error("User not authenticated");
-      const updatedUser = AuthService.updateUser(user.id, updates);
+      const updatedUser = await AuthService.updateUser(user.id, updates);
       if (updatedUser) {
           setUser(updatedUser);
       } else {
