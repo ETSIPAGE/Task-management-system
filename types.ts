@@ -9,6 +9,22 @@ export interface Department {
   id: string;
   name: string;
 }
+export interface Company {
+  id: string;                // UUID
+  name: string;              // Company name
+  entityType: "COMPANY";     // Entity type fixed as COMPANY
+  createdBy: string;         // User/system who created it
+  timestamp: string;         // ISO date string
+
+  // Metrics
+  projectCount: number;
+  projectsCompleted: number;
+  projectsInProgress: number;
+  projectsPending: number;
+  managerCount: number;
+  employeeCount: number;
+  departmentCount: number;
+}
 
 export interface UserStats {
   completedTasks: number;
@@ -72,7 +88,9 @@ export interface User {
   email: string;
   role: UserRole;
   managerId?: string;
+  managerIds?: string[];
   departmentIds?: string[];
+  companyIds?: string[];
   jobTitle?: string;
   status?: 'Active' | 'Busy' | 'Offline';
   joinedDate?: string; // ISO string
@@ -226,3 +244,16 @@ export interface OnboardingSubmission {
     status: OnboardingStatus;
     steps?: OnboardingStep[];
 }
+// Define the success response shape
+export type SuccessResponse = {
+  message: string;
+};
+
+// Define the error response shape
+export type ErrorResponse = {
+  error: string;
+  message?: string; // The error object might also contain a 'message'
+};
+
+// Create a union type to handle both outcomes
+export type ApiResponse = SuccessResponse | ErrorResponse;

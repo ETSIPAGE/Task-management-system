@@ -109,9 +109,18 @@ const AdminDashboard: React.FC = () => {
     const [taskStatusData, setTaskStatusData] = useState<any[]>([]);
     const [projectProgressData, setProjectProgressData] = useState<any[]>([]);
     const [overdueTasksList, setOverdueTasksList] = useState<Task[]>([]);
-
+    const [users, setUsers] = useState<User[]>([]);
+     const getUsers = async ()=>{
+        const users =  await AuthService.getUsers();
+       console.log("users",users);
+       setUsers(users);
+     
+     }
+     useEffect(() => {
+        getUsers();
+     }, []);
     useEffect(() => {
-        const users = AuthService.getUsers();
+       
         const projects = DataService.getAllProjects();
         const tasks = DataService.getTasksByTeam(users.map(u => u.id)); // All tasks
         

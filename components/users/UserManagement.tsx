@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { data, Link, Navigate, useNavigate } from 'react-router-dom';
 import * as AuthService from '../../services/authService';
 import * as DataService from '../../services/dataService';
-import { User, UserRole, Department } from '../../types';
+import { User, UserRole, Department, Company } from '../../types';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import Input from '../shared/Input';
 import ViewSwitcher from '../shared/ViewSwitcher';
 import { BriefcaseIcon, CheckCircleIcon, ClockIcon, TrendingUpIcon, StarIcon, MailIcon, CalendarIcon, EditIcon, TrashIcon } from '../../constants';
 import StarRating from '../shared/StarRating';
+import { useToast } from '../../context/ToastContext';
 
 const getInitials = (name: string) => {
     const names = name.split(' ');
@@ -40,7 +41,8 @@ const UserCard: React.FC<{ user: User; onEdit: (user: User) => void; onDelete: (
         [UserRole.EMPLOYEE]: { border: 'border-emerald-500', bg: 'bg-emerald-100', text: 'text-emerald-800' },
         [UserRole.HR]: { border: 'border-rose-500', bg: 'bg-rose-100', text: 'text-rose-800' },
     };
-
+    const validRoles = Object.values(UserRole);
+    const userRole = validRoles.includes(user.role as UserRole) ? user.role as UserRole : UserRole.EMPLOYEE; 
     const workloadStyles = {
         Light: { bg: 'bg-green-500', label: 'Light' },
         Normal: { bg: 'bg-blue-500', label: 'Normal' },
@@ -54,7 +56,7 @@ const UserCard: React.FC<{ user: User; onEdit: (user: User) => void; onDelete: (
     const [isMenuOpen, setIsMenuOpen] = useState(false);
 
     return (
-        <div className={`bg-white rounded-xl shadow-md p-5 flex flex-col space-y-5 transition-all hover:shadow-lg border-t-4 ${roleStyles[user.role].border}`}>
+        <div className={`bg-white rounded-xl shadow-md p-5 flex flex-col space-y-5 transition-all hover:shadow-lg border-t-4 ${roleStyles[userRole].border}`}>
             {/* Header */}
             <div className="flex justify-between items-start">
                 <div className="flex items-center space-x-4">
@@ -64,8 +66,8 @@ const UserCard: React.FC<{ user: User; onEdit: (user: User) => void; onDelete: (
                     <div>
                          <div className="flex items-center gap-x-2">
                             <h3 className="text-xl font-bold text-slate-800">{user.name}</h3>
-                             <span className={`${roleStyles[user.role].bg} ${roleStyles[user.role].text} text-xs font-semibold px-2 py-0.5 rounded-full`}>
-                                {user.role}
+                             <span className={`${roleStyles[userRole].bg} ${roleStyles[userRole].text} text-xs font-semibold px-2 py-0.5 rounded-full`}>
+                             {user.role || 'N/A'} 
                             </span>
                         </div>
                         <div className="flex items-center space-x-2 text-sm text-slate-500 mt-1">
@@ -129,6 +131,7 @@ const UserCard: React.FC<{ user: User; onEdit: (user: User) => void; onDelete: (
                     <Link to={`/users/${user.id}`}>
                          <button className="px-4 py-2 text-sm font-semibold rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-shadow shadow-sm hover:shadow-md">View Profile</button>
                     </Link>
+                    
                 </div>
                 <div className="w-40 flex-shrink-0">
                     <div className="flex justify-between items-center mb-1">
@@ -140,6 +143,23 @@ const UserCard: React.FC<{ user: User; onEdit: (user: User) => void; onDelete: (
                     </div>
                 </div>
             </div>
+            
+            <div className="flex space-x-2">
+                    <button 
+                        onClick={() => onEdit(user)}
+                        className="px-4 py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-shadow shadow-sm hover:shadow-md flex items-center gap-2"
+                    >
+                        <EditIcon className="h-4 w-4" />
+                        Edit
+                    </button>
+                    <button 
+                        onClick={() => onDelete(user.id)}
+                        className="px-4 py-2 text-sm font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 transition-shadow shadow-sm hover:shadow-md flex items-center gap-2"
+                    >
+                        <TrashIcon className="h-4 w-4" />
+                        Delete
+                    </button>
+            </div>  
         </div>
     );
 };
@@ -147,10 +167,13 @@ const UserCard: React.FC<{ user: User; onEdit: (user: User) => void; onDelete: (
 
 const UserManagement: React.FC = () => {
     const { user: currentUser } = useAuth();
+    console.log("current usr",currentUser)
     const navigate = useNavigate();
+    const { addToast } = useToast();
     const [users, setUsers] = useState<User[]>([]);
     const [managers, setManagers] = useState<User[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
+    const [companies, setCompanies] = useState<Company[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -166,22 +189,53 @@ const UserManagement: React.FC = () => {
     const [password, setPassword] = useState('');
     const [role, setRole] = useState<UserRole>(UserRole.EMPLOYEE);
     const [managerId, setManagerId] = useState<string | undefined>(undefined);
+    const [managerIds, setManagerIds] = useState<string[]>([]);
+    const [id, setId] = useState('');
     const [departmentIds, setDepartmentIds] = useState<string[]>([]);
+    const [companyIds, setCompanyIds] = useState<string[]>([]);
     const [rating, setRating] = useState(0);
+    console.log(companyIds,"companies");
+    console.log("compnies",companies);
+    console.log('departments',departments);
+    // const loadData = useCallback(() => {
+    //     setIsLoading(true);
+    //     try {
+    //         setUsers(AuthService.getUsers());
+    //         setManagers(AuthService.getManagers());
+    //         setDepartments(DataService.getDepartments());
+    //     } catch (error) {
+    //         console.error("Failed to load user data", error);
+    //     } finally {
+    //         setIsLoading(false);
+    //     }
+    // }, []);
 
-    const loadData = useCallback(() => {
+    const loadData = useCallback(async () => {
         setIsLoading(true);
         try {
-            setUsers(AuthService.getUsers());
-            setManagers(AuthService.getManagers());
-            setDepartments(DataService.getDepartments());
-        } catch (error) {
-            console.error("Failed to load user data", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
+          const usersData = await AuthService.getUsers();
+          const managersData = usersData.filter((u: User) => u.role === UserRole.MANAGER);
+        console.log(managersData,"managersData");
+          setUsers(usersData);
+          setManagers(managersData);
+      
+          const companies = await AuthService.getCompanies();
+          console.log("companies",companies);
+          setCompanies(companies);
 
+          // keep departments local for now
+        //   setDepartments(DataService.getDepartments());
+          const departments = await AuthService.getDepartments();
+          console.log("departments",departments);
+          setDepartments(departments.items);
+          console.log("departments",departments.items);
+        } catch (error) {
+          console.error("Failed to load user data", error);
+        } finally {
+          setIsLoading(false);
+        }
+      }, []);
+      
     useEffect(() => {
         loadData();
     }, [loadData]);
@@ -193,6 +247,29 @@ const UserManagement: React.FC = () => {
             return searchMatch && roleMatch;
         });
     }, [users, searchTerm, roleFilter]);
+    
+   
+  const filteredDepartments = useMemo(()=>{
+   // Filter departments based on selected companyIds
+     // 🔹 For testing: inject test company IDs into each department
+     const data = departments.map((dept) => ({
+        ...dept,
+        companyIds: [...new Set([...dept.companyIds, ...companyIds])],
+      }));
+//    console.log("modi",modidepartments);
+   const filteredDepartments = companyIds.length > 0
+   ?departments.filter((dept) => dept.companyIds.some(cId => companyIds.includes(cId)))
+   : [];
+
+   return filteredDepartments;
+  },[companyIds]);
+
+  const filteredManagers = useMemo(() => {
+    return managers.filter((m) =>
+      m.departmentIds?.some((dId) => departmentIds.includes(dId))
+    );
+  }, [managers, departmentIds]);
+  
 
     const resetForm = useCallback(() => {
         setName('');
@@ -202,6 +279,7 @@ const UserManagement: React.FC = () => {
         setManagerId(managers.length > 0 ? managers[0].id : undefined);
         setEditingUser(null);
         setDepartmentIds([]);
+        setCompanyIds([]);
         setRating(0);
     }, [managers]);
 
@@ -211,13 +289,16 @@ const UserManagement: React.FC = () => {
     };
 
     const handleOpenEditModal = (userToEdit: User) => {
+        console.log("edit user",userToEdit)
         setEditingUser(userToEdit);
         setName(userToEdit.name);
         setEmail(userToEdit.email);
+        setId(userToEdit.id);
         setPassword(''); // Don't show password
         setRole(userToEdit.role);
         setManagerId(userToEdit.managerId);
         setDepartmentIds(userToEdit.departmentIds || []);
+        setCompanyIds(userToEdit.companyIds || []);
         setRating(userToEdit.rating || 0);
         setIsModalOpen(true);
     };
@@ -227,26 +308,40 @@ const UserManagement: React.FC = () => {
         resetForm();
     };
     
-    const handleDeleteUser = (userId: string) => {
+    const handleDeleteUser = async (userId: string) => {  
         if (window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
-            AuthService.deleteUser(userId);
-            loadData();
+            try {
+                await AuthService.deleteUser(userId);
+                addToast('Employee deleted successfully!', 'success');
+                loadData();
+            } catch (error) {
+                addToast('Failed to delete employee. Please try again.', 'error');
+            }
         }
     };
 
-    const handleDepartmentToggle = (deptId: string) => {
-        setDepartmentIds(prev => {
-            const newIds = new Set(prev);
-            if (newIds.has(deptId)) {
-                newIds.delete(deptId);
-            } else {
-                newIds.add(deptId);
-            }
-            return Array.from(newIds);
-        });
-    };
-    
-    const handleSubmit = (e: React.FormEvent) => {
+ 
+// Toggle for managers
+const handleManagerToggle = (id: string) => {
+    setManagerIds((prev) =>
+      prev.includes(id) ? prev.filter((mid) => mid !== id) : [...prev, id]
+    );
+  };
+  
+  // Toggle for departments
+  const handleDepartmentToggle = (id: string) => {
+    setDepartmentIds((prev) =>
+      prev.includes(id) ? prev.filter((did) => did !== id) : [...prev, id]
+    );
+  };
+
+  // Toggle for companies
+  const handleCompanyToggle = (id: string) => {
+    setCompanyIds((prev) =>
+      prev.includes(id) ? prev.filter((cid) => cid !== id) : [...prev, id]
+    );
+  };
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
             if (editingUser) {
@@ -254,28 +349,33 @@ const UserManagement: React.FC = () => {
                     name, 
                     role, 
                     departmentIds,
-                    managerId: role === UserRole.EMPLOYEE ? managerId : undefined,
+                    companyIds,
+                    managerIds: role === UserRole.EMPLOYEE ?managerIds : undefined,
                     rating: rating,
                 };
-                AuthService.updateUser(editingUser.id, updates);
+               await AuthService.updateUser(editingUser.id, updates);
+               addToast('Employee updated successfully!', 'success');
             } else {
                 if (!password) {
-                    alert("Password is required for new users.");
+                    addToast('Password is required for new users.', 'error');
                     return;
                 }
-                AuthService.register({ 
+               await AuthService.register({ 
                     name, 
                     email, 
                     password, 
                     role, 
                     departmentIds,
-                    managerId: role === UserRole.EMPLOYEE ? managerId : undefined 
+                    companyIds,
+                    managerIds: role === UserRole.EMPLOYEE ? managerIds : undefined 
                 });
+               addToast('Employee added successfully!', 'success');
             }
             loadData();
             handleCloseModal();
         } catch(err) {
-            alert(err instanceof Error ? err.message : 'An error occurred');
+            const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+            addToast(errorMessage, 'error');
         }
     };
 
@@ -309,9 +409,19 @@ const UserManagement: React.FC = () => {
 
             {view === 'card' ? (
                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {filteredUsers.map(user => (
+                    {/* {filteredUsers.map(user => (
+                        console.log("user",user.role),
                         <UserCard key={user.id} user={user} onEdit={handleOpenEditModal} onDelete={handleDeleteUser} />
-                    ))}
+                    ))} */}
+                     {filteredUsers.map(user => {
+            // Add a check to ensure both user and user.role are defined before rendering
+            if (!user || !user.role) {
+                console.error("Skipping rendering for an invalid user object:", user);
+                return null; // Don't render anything for this user
+            }
+            console.log("user", user.role); // This will now only log valid roles
+            return <UserCard key={user.id} user={user} onEdit={handleOpenEditModal} onDelete={handleDeleteUser} />;
+        })}
                 </div>
             ) : (
                 <div className="bg-white shadow-md rounded-lg overflow-x-auto">
@@ -371,11 +481,29 @@ const UserManagement: React.FC = () => {
                              {Object.values(UserRole).map(r => <option key={r} value={r}>{r}</option>)}
                         </select>
                     </div>
-
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Companies</label>
+                        <div className="grid grid-cols-2 gap-2 border border-slate-300 rounded-md p-2">
+                            {companies?.map(comp => (
+                                <div key={comp.id} className="flex items-center">
+                                    <input
+                                        id={`comp-${comp.id}`}
+                                        type="checkbox"
+                                        checked={companyIds.includes(comp.id)}
+                                        onChange={() => handleCompanyToggle(comp.id)}
+                                        className="h-4 w-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500"
+                                    />
+                                    <label htmlFor={`comp-${comp.id}`} className="ml-2 block text-sm text-slate-800">
+                                        {comp.name}
+                                    </label>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                     <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">Departments</label>
                         <div className="grid grid-cols-2 gap-2 border border-slate-300 rounded-md p-2">
-                            {departments.map(dept => (
+                            {filteredDepartments.map(dept => (
                                 <div key={dept.id} className="flex items-center">
                                     <input
                                         id={`dept-${dept.id}`}
@@ -393,14 +521,44 @@ const UserManagement: React.FC = () => {
                     </div>
 
                     {role === UserRole.EMPLOYEE && (
-                        <div>
-                            <label htmlFor="manager" className="block text-sm font-medium text-slate-700">Assign Manager</label>
-                            <select id="manager" value={managerId || ''} onChange={e => setManagerId(e.target.value)} className="mt-1 block w-full pl-3 pr-10 py-2 border-slate-300 rounded-md">
-                                <option value="">No Manager</option>
-                                {managers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-                            </select>
-                        </div>
-                    )}
+  <div>
+    <label className="block text-sm font-medium text-slate-700 mb-2">Assign Managers</label>
+    <div className="grid grid-cols-2 gap-2 border border-slate-300 rounded-md p-2">
+      {/* {managers.map(m => (
+        <div key={m.id} className="flex items-center">
+          <input
+            id={`manager-${m.id}`}
+            type="checkbox"
+            checked={managerIds.includes(m.id)}
+            onChange={() => handleManagerToggle(m.id)}
+            className="h-4 w-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500"
+          />
+          <label htmlFor={`manager-${m.id}`} className="ml-2 text-sm text-slate-800">
+            {m.name}
+          </label>
+        </div>
+      ))} */}
+      {filteredManagers
+  .filter(m => m.id !== id) // only managers whose id is NOT the one to skip
+  .map(m => (
+    <div key={m.id} className="flex items-center">
+      <input
+        id={`manager-${m.id}`}
+        type="checkbox"
+        checked={managerIds.includes(m.id)}
+        onChange={() => handleManagerToggle(m.id)}
+        className="h-4 w-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500"
+      />
+      <label htmlFor={`manager-${m.id}`} className="ml-2 text-sm text-slate-800">
+        {m.name}
+      </label>
+    </div>
+))}
+
+    </div>
+  </div>
+)}
+
                     
                     {editingUser && (
                         <Input
